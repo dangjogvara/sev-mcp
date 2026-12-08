@@ -1,6 +1,6 @@
 # SEV MCP
 
-An [MCP](https://modelcontextprotocol.io) server that lets Claude (or any other MCP client) read your electricity meters and hourly usage from [SEV](https://www.sev.fo), the Faroese electricity utility, through SEV's customer REST API. Ask things like *"How much electricity did we use last month?"* or *"Which day this week used the most?"* and Claude fetches the numbers for you.
+An [MCP](https://modelcontextprotocol.io) server that lets AI assistants and other MCP clients read your electricity meters and hourly usage from [SEV](https://www.sev.fo), the Faroese electricity utility, through SEV's customer REST API. Ask things like *"How much electricity did we use last month?"* or *"Which day this week used the most?"* and your assistant fetches the numbers for you.
 
 Optionally, it also reads your heat pump through [myUplink](https://myuplink.com) (NIBE, CTC and other brands): *"How is the heat pump doing?"*
 
@@ -23,7 +23,7 @@ Periods are given as dates or date-times in Faroese local time, per hour, day or
 
 | | [Locally](#run-it-locally) | [Hosted on Azure](#host-your-own-on-azure) |
 |---|---|---|
-| Use it from | Claude Code on your computer | Claude on the web, desktop and phone |
+| Use it from | local MCP clients on your computer (e.g. Claude Code, Codex) | remote MCP clients on the web, desktop and phone (e.g. Claude) |
 | Runs | on your computer, while it's on | in your own Azure App Service, all the time |
 | Login | none: only your computer can reach it | Microsoft Entra ID, only you (and people you allow) |
 | Cost | free | about 13 USD a month |
@@ -32,12 +32,17 @@ Either way you need your own access to SEV's customer REST API: a user name and 
 
 ## Run it locally
 
-With the [.NET 10 SDK](https://dotnet.microsoft.com/download) installed, store your SEV credentials with user-secrets (they stay out of the repository), start the server, and connect [Claude Code](https://claude.com/claude-code) to it:
+With the [.NET 10 SDK](https://dotnet.microsoft.com/download) installed, store your SEV credentials with user-secrets (they stay out of the repository) and start the server:
 
 ```bash
 dotnet user-secrets set "Sev:User" "<your user name>" --project Sev.McpServer
 dotnet user-secrets set "Sev:Key" "<your API key>" --project Sev.McpServer
 dotnet run --project Sev.McpServer --launch-profile http
+```
+
+Then point any Streamable HTTP MCP client at `http://localhost:5133/mcp` — for example, with [Claude Code](https://claude.com/claude-code):
+
+```bash
 claude mcp add --transport http sev http://localhost:5133/mcp
 ```
 
@@ -45,13 +50,13 @@ For the heat pump tools, see [docs/heat-pump.md](docs/heat-pump.md).
 
 ## Host your own on Azure
 
-To use it from the Claude apps on the web and your phone, host your own copy. A setup script does nearly all of it:
+To use it from remote MCP clients (web, desktop or mobile apps), host your own copy. A setup script does nearly all of it:
 
 1. **Fork** this repository and turn on Actions in your fork.
 2. **Clone your fork** and put `SEV_USER` and `SEV_KEY` in a `.env` file (gitignored), plus `MYUPLINK_CLIENT_ID` and `MYUPLINK_CLIENT_SECRET` for the heat pump.
-3. **Run** `./deploy/setup-azure.sh` after `az login` and `gh auth login`. It creates the web app, a login that only lets you in (two Entra app registrations), deployment from your fork, and daily backups, and prints the URL, client ID and client secret for Claude.
+3. **Run** `./deploy/setup-azure.sh` after `az login` and `gh auth login`. It creates the web app, a login that only lets you in (two Entra app registrations), deployment from your fork, and daily backups, and prints the MCP URL, OAuth client ID and client secret.
 4. **Deploy** with `gh workflow run ci.yml --ref main`.
-5. **Connect Claude:** Settings > Connectors > Add custom connector.
+5. **Connect your MCP client** with the URL, client ID and client secret. The setup script registers Claude's OAuth callback out of the box (in Claude: Settings > Connectors > Add custom connector); for other OAuth-capable MCP clients, add their redirect URI to the Entra client app registration.
 
 Your credentials and data stay in your own Azure subscription. A fork of a public repository is public, so never commit `.env`. [docs/deploy-azure.md](docs/deploy-azure.md) has the details: what you need, every setting, updates, backups, costs and troubleshooting.
 
